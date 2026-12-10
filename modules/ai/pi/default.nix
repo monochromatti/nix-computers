@@ -1,4 +1,12 @@
-{ inputs, self, ... }:
+{
+  config,
+  inputs,
+  self,
+  ...
+}:
+let
+  llamaBaseUrl = config.nixComputers.ai.llamaBaseUrl;
+in
 {
   flake.modules.hjem."feature/ai" =
     { lib, ... }:
@@ -273,17 +281,22 @@
             enabledModels = [
               "opencode-go/deepseek-v4.1-flash"
               "opencode-go/*"
+              "llama.cpp/*"
             ];
             inherit skills;
             packages = piPackages;
             subagents.modelScope = {
               enforce = true;
               strict = true;
-              allow = [ "opencode-go/*" ];
+              allow = [
+                "opencode-go/*"
+                "llama.cpp/*"
+              ];
             };
           };
           preHook = lib.mkOrder 700 ''
             unset AZURE_API_KEY AZURE_OPENAI_API_KEY AZURE_OPENAI_BASE_URL AZURE_OPENAI_RESOURCE_NAME
+            export LLAMA_BASE_URL="''${LLAMA_BASE_URL:-${llamaBaseUrl}}"
           '';
         }
       );
@@ -292,6 +305,9 @@
         imports = [ baseSettingsModule ];
         config = {
           binName = "pi";
+          preHook = lib.mkOrder 700 ''
+            export LLAMA_BASE_URL="''${LLAMA_BASE_URL:-${llamaBaseUrl}}"
+          '';
           settings = {
             inherit skills;
             packages = piPackages;
