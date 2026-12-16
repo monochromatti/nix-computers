@@ -6,6 +6,13 @@
 }:
 let
   llamaBaseUrl = config.nixComputers.ai.llamaBaseUrl;
+  llamaModelOverrides = {
+    # The router reports qwen4 as non-reasoning, but its template supports thinking.
+    "qwen4-35b-a3b" = {
+      reasoning = true;
+      compat.thinkingFormat = "qwen-chat-template";
+    };
+  };
 in
 {
   flake.modules.hjem."feature/ai" =
@@ -271,12 +278,13 @@ in
           filesToExclude = [ "bin/pi" ];
           models.providers = lib.mkForce {
             opencode-go.apiKey = "!cat /run/secrets/opencode-api-key";
+            "llama.cpp".modelOverrides = llamaModelOverrides;
           };
           mcp.enabled = lib.mkForce [ ];
           agents.skills = lib.mkForce { };
           settings = {
-            defaultProvider = "opencode-go";
-            defaultModel = "deepseek-v4.1-flash";
+            defaultProvider = "llama.cpp";
+            defaultModel = "qwen4-35b-a3b";
             defaultThinkingLevel = "medium";
             enabledModels = [
               "opencode-go/deepseek-v4.1-flash"
@@ -305,6 +313,7 @@ in
         imports = [ baseSettingsModule ];
         config = {
           binName = "pi";
+          models.providers."llama.cpp".modelOverrides = llamaModelOverrides;
           preHook = lib.mkOrder 700 ''
             export LLAMA_BASE_URL="''${LLAMA_BASE_URL:-${llamaBaseUrl}}"
           '';
