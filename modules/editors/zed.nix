@@ -117,8 +117,7 @@ let
           api_url = providers.openai.endpoint.v1;
           available_models =
             map (mkFoundryModel "azure") providers.openai.models
-            ++ map (mkFoundryModel "deepseek") providers.deepseek.models
-            ++ map (mkFoundryModel "azure-xai") providers.xai.models;
+            ++ map (mkFoundryModel "deepseek") providers.deepseek.models;
         };
       };
       edit_predictions = {
