@@ -116,6 +116,7 @@ in
     hjem.users.${username} = {
       user = username;
       directory = users.${username}.home.darwin;
+      imports = [ flake.modules.hjem."feature/ai" ];
     };
 
     home-manager.users.${username}.programs.ssh = {
