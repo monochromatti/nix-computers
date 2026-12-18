@@ -4,13 +4,13 @@
     pi.extensions = [
       (pkgs.stdenv.mkDerivation {
         pname = "pi-ponytail";
-        version = "5.3.3";
+        version = "5.4.0";
 
         src = pkgs.fetchFromGitHub {
           owner = "DietrichGebert";
           repo = "ponytail";
-          rev = "7801d061243d7b753bad0e0b3c057cd250b11755";
-          hash = "sha256-CY0EifTY0UVc6/FPGVJjEfYEf/8QLsINQmoYYKZYh98=";
+          rev = "4b36f09c2754e7663f93afe1ee8b79b684e59356";
+          hash = "sha256-kNRJM+H0I8UQxFu32lFKUZIgwU7jwZzi5vlVH7XzuAg=";
         };
 
         dontConfigure = true;

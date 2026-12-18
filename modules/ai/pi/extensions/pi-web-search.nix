@@ -9,8 +9,8 @@
         src = pkgs.fetchFromGitHub {
           owner = "ttttmr";
           repo = "pi-web-search";
-          rev = "44bb62e22a6aab5a38451d863577cdb983cdf933";
-          hash = "sha256-q5F7zahwAhYNBwTxa7PgzMtdhqJUamvjhmZM7qhIUec=";
+          rev = "9442b123c9dc56fcc659cdd013c9e6da0374235e";
+          hash = "sha256-PWKlEF8bn89VIvSdXkSr6uBT2d8J45SWcmCCOJc0scU=";
         };
 
         nativeBuildInputs = [ pkgs.jq ];

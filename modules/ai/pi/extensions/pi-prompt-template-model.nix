@@ -13,7 +13,7 @@
           hash = "sha256-F0GXAqoYdD4ciiDSyNRL2WYqU5w8FVWaJ81yyLwV+jQ=";
         };
 
-        npmDepsHash = "sha256-5DTFr5bcbDdnH2vy+T+ETiuiJcNRaavm2s2zZwbTbiM=";
+        npmDepsHash = "sha256-TF/flJN68mHFtffFWG7nWzq6PWgHm04i5rfkl+qNZZQ=";
         npmDepsFetcherVersion = 2;
         postPatch = ''
           cp ${./locks/pi-prompt-template-model.json} package-lock.json
