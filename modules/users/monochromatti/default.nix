@@ -34,6 +34,7 @@ in
     flake.modules.hjem."feature/ghostty"
     flake.modules.hjem."feature/monstar"
     flake.modules.hjem."feature/zed"
+    flake.modules.hjem."feature/opencode-desktop"
     flake.modules.hjem."feature/applications"
   ];
 
@@ -99,6 +100,7 @@ in
   flake.modules.darwin."user/${username}" = {
     imports = [
       inputs.hjem.darwinModules.default
+      flake.modules.darwin."feature/opencode-desktop"
     ];
 
     home-manager.sharedModules = [
