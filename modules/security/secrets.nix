@@ -50,14 +50,16 @@ let
           mode = "0640";
         };
       };
-      nix.extraOptions = ''
-        !include ${nixAccessTokensPath}
-      '';
     };
 in
 {
   flake.modules.darwin."feature/secrets" =
-    { config, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       primaryUser = config.system.primaryUser;
       userHome = users.${primaryUser}.home.darwin;
@@ -69,6 +71,10 @@ in
           tokensGroup = "staff";
         })
       ];
+      environment.etc."nix/nix.custom.conf".text = lib.mkAfter ''
+
+        !include ${nixAccessTokensPath}
+      '';
       home-manager.sharedModules = [ { home.packages = [ pkgs.sops ]; } ];
       environment.variables.SOPS_AGE_KEY_FILE = "${userHome}/.config/sops/age/keys.txt";
     };
@@ -86,5 +92,8 @@ in
           tokensGroup = "root";
         })
       ];
+      nix.extraOptions = ''
+        !include ${nixAccessTokensPath}
+      '';
     };
 }

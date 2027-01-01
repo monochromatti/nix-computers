@@ -5,7 +5,6 @@ in
 {
   flake.modules.darwin."feature/base" =
     {
-      config,
       pkgs,
       upkgs,
       ...
@@ -52,24 +51,6 @@ in
       environment.systemPackages = with pkgs; [
         p7zip
       ];
-
-      nix = {
-        enable = true;
-        package = pkgs.nix;
-        gc.automatic = true;
-        optimise.automatic = true;
-        settings = {
-          trusted-users = [
-            "root"
-            config.system.primaryUser
-          ];
-          auto-optimise-store = false;
-          experimental-features = [
-            "nix-command"
-            "flakes"
-          ];
-        };
-      };
 
       security.pam.services.sudo_local.touchIdAuth = true;
 

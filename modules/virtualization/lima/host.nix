@@ -250,9 +250,6 @@ in
             flake.packages.${pkgs.stdenv.hostPlatform.system}.${guest.commandName}
             (pkgs.lima.override { withAdditionalGuestAgents = true; })
           ];
-
-          nix.linux-builder.enable = true;
-          nix.settings.builders-use-substitutes = true;
         }
       )
     ) darwinGuests;
