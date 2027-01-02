@@ -9,23 +9,35 @@ let
     {
       pkgs,
       name,
-      aienv,
+      gatewayToken,
       executable,
       settings,
     }:
     pkgs.writeShellApplication {
       inherit name;
-      runtimeInputs = [ pkgs.azure-cli ];
       text = ''
-        unset AZURE_API_KEY
-        if ! exports="$(${aienv} --azure)" || ! eval "$exports" || [[ -z "''${AZURE_API_KEY:-}" ]]; then
-          echo "Foundry authentication failed; run 'az login' and check keysopenai Key Vault permissions." >&2
+        if ! ${gatewayToken} >/dev/null; then
+          echo "AI Gateway authentication failed; run '${gatewayToken} --login'." >&2
           exit 1
         fi
-        export FOUNDRY_API_KEY="$AZURE_API_KEY"
-        unset exports AZURE_API_KEY AZURE_RESOURCE_NAME
         export RUNE_DIRS_ROOT="''${XDG_STATE_HOME:-$HOME/.local/state}/opencode-foundry"
         export XDG_STATE_HOME="$RUNE_DIRS_ROOT"
+        config_source="''${OPENCODE_CONFIG_DIR:-''${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"
+        export OPENCODE_CONFIG_DIR="$RUNE_DIRS_ROOT/config/opencode"
+        mkdir -p "$OPENCODE_CONFIG_DIR"
+        for entry in "$config_source"/* "$config_source"/.[!.]* "$config_source"/..?*; do
+          [[ -e "$entry" || -L "$entry" ]] || continue
+          case "''${entry##*/}" in
+            service.json|service-*.json) continue ;;
+          esac
+          target="$OPENCODE_CONFIG_DIR/''${entry##*/}"
+          if [[ ! -e "$target" && ! -L "$target" ]]; then
+            ln -s "$entry" "$target" || [[ -e "$target" || -L "$target" ]]
+          fi
+        done
+        if ! (set -C; printf '{"port":49375}\n' > "$OPENCODE_CONFIG_DIR/service.json") 2>/dev/null; then
+          [[ -f "$OPENCODE_CONFIG_DIR/service.json" ]]
+        fi
         OPENCODE_CONFIG_CONTENT="$(<${settings})"
         export OPENCODE_CONFIG_CONTENT
         exec ${executable} "$@"
@@ -45,12 +57,38 @@ in
       inherit (agents.pi.configuration.agents.modelProviders) openai deepseek;
       settings = (pkgs.formats.json { }).generate "opencode-foundry.json" {
         model = "foundry-openai/${openai.default.model}";
+        agents = {
+          build.model = "foundry-openai/${openai.default.model}";
+          plan.model = "foundry-openai/${openai.default.model}";
+        };
         share = false;
+        identities.foundry = {
+          type = "command";
+          name = "AI Gateway";
+          command = [ (lib.getExe agents.ai-gateway-token) ];
+        };
+        policies = [
+          {
+            action = "provider.use";
+            resource = "*";
+            effect = "deny";
+          }
+          {
+            action = "provider.use";
+            resource = "foundry-openai";
+            effect = "allow";
+          }
+          {
+            action = "provider.use";
+            resource = "foundry-deepseek";
+            effect = "allow";
+          }
+        ];
         providers = {
           foundry-openai = {
             name = "Foundry (OpenAI)";
-            package = "@opencode/ai/providers/azure/responses";
-            env = [ "FOUNDRY_API_KEY" ];
+            package = "@opencode/ai/providers/openai/responses";
+            identity = "foundry";
             settings.baseURL = openai.endpoint.v1;
             models = lib.genAttrs openai.models (name: {
               inherit name;
@@ -70,7 +108,7 @@ in
           foundry-deepseek = {
             name = "Foundry (DeepSeek)";
             package = "@opencode/ai/providers/openai-compatible";
-            env = [ "FOUNDRY_API_KEY" ];
+            identity = "foundry";
             settings.baseURL = deepseek.endpoint.v1;
             compatibility = {
               reasoningField = "reasoning_content";
@@ -93,7 +131,7 @@ in
       bundle = "${desktop}/${desktop.bundle}";
       launcherArgs = {
         inherit pkgs settings;
-        aienv = lib.getExe agents.aienv;
+        gatewayToken = lib.getExe agents.ai-gateway-token;
       };
       launcher = mkLauncher (
         launcherArgs
@@ -158,25 +196,45 @@ in
           fake = mkLauncher {
             inherit pkgs settings;
             name = "opencode";
-            aienv = pkgs.writeShellScript "fake-aienv" ''
-              [[ "$1" == --azure ]] || exit 2
-              [[ "''${FAIL_AUTH:-}" != 1 ]] || exit 3
-              echo "export AZURE_API_KEY='test-key'"
+            gatewayToken = pkgs.writeShellScript "fake-gateway-token" ''
+              [[ "$#" == 0 && "''${FAIL_AUTH:-}" != 1 ]] || exit 1
+              echo test-key
             '';
             executable = pkgs.writeShellScript "fake-opencode" ''
               set -e
-              [[ "$FOUNDRY_API_KEY" == test-key && "$1" == 'example argument' ]]
-              [[ "$RUNE_DIRS_ROOT" == /example/state/opencode-foundry && "$XDG_STATE_HOME" == "$RUNE_DIRS_ROOT" ]]
-              [[ "$OPENCODE_CONFIG_CONTENT" == *foundry-openai/* && "$OPENCODE_CONFIG_CONTENT" != *test-key* ]]
+              [[ "$1" == 'example argument' ]]
+              [[ "$RUNE_DIRS_ROOT" == "$TEST_STATE/opencode-foundry" && "$XDG_STATE_HOME" == "$RUNE_DIRS_ROOT" ]]
+              [[ "$OPENCODE_CONFIG_DIR" == "$RUNE_DIRS_ROOT/config/opencode" ]]
+              [[ "$(cat "$OPENCODE_CONFIG_DIR/service.json")" == '{"port":49375}' ]]
+              [[ "$(cat "$OPENCODE_CONFIG_DIR/opencode.json")" == user-config ]]
+              [[ "$OPENCODE_CONFIG_CONTENT" != *test-key* ]]
+              ${lib.getExe pkgs.jq} -e '
+                .identities.foundry.type == "command" and
+                (.identities.foundry.command[0] | endswith("/bin/ai-gateway-token")) and
+                .providers["foundry-openai"].identity == "foundry" and
+                .providers["foundry-deepseek"].identity == "foundry" and
+                .agents.build.model == .model and .agents.plan.model == .model and
+                .policies == [
+                  {"action":"provider.use","resource":"*","effect":"deny"},
+                  {"action":"provider.use","resource":"foundry-openai","effect":"allow"},
+                  {"action":"provider.use","resource":"foundry-deepseek","effect":"allow"}
+                ]
+              ' <<< "$OPENCODE_CONFIG_CONTENT" >/dev/null
             '';
           };
         in
         pkgs.runCommand "check-opencode-desktop-launcher" { } ''
-          XDG_STATE_HOME=/example/state ${lib.getExe fake} 'example argument'
-          if FAIL_AUTH=1 AZURE_API_KEY=stale-key ${lib.getExe fake} 'example argument' 2>error; then
+          export TEST_STATE="$TMPDIR/state" XDG_STATE_HOME="$TMPDIR/state" XDG_CONFIG_HOME="$TMPDIR/config"
+          mkdir -p "$XDG_CONFIG_HOME/opencode"
+          echo user-config > "$XDG_CONFIG_HOME/opencode/opencode.json"
+          echo original-service > "$XDG_CONFIG_HOME/opencode/service.json"
+          ${lib.getExe fake} 'example argument'
+          ${lib.getExe fake} 'example argument'
+          test "$(cat "$XDG_CONFIG_HOME/opencode/service.json")" = original-service
+          if FAIL_AUTH=1 ${lib.getExe fake} 'example argument' 2>error; then
             exit 1
           fi
-          grep -q 'Foundry authentication failed' error
+          grep -q 'AI Gateway authentication failed' error
           touch "$out"
         '';
     };
