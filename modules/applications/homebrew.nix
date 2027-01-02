@@ -10,6 +10,7 @@
       };
       brews = [ "tw93/tap/mole" ];
       casks = [
+        "anomalyco/tap/hex"
         "chatgpt"
         "discord"
         "zotero"
